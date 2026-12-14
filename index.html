@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#233320" />
+  <title>桃源小院 · 江南像素种菜物语</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="game-shell">
+    <!-- Main Crisp Pixel Canvas -->
+    <canvas id="game-canvas" width="640" height="360"></canvas>
+
+    <!-- Title Screen Overlay -->
+    <div id="title-screen" class="overlay-screen">
+      <div class="title-bg"></div>
+      <div class="title-vignette"></div>
+      <div class="title-card scroll-panel">
+        <div class="seal-badge">江南手绘像素田园</div>
+        <h1 class="game-title">桃 源 小 院</h1>
+        <p class="game-subtitle">白墙黛瓦 · 翠竹荷塘 · 耕耘四季好光景</p>
+        <div class="title-preview-strip" id="title-sprite-strip"></div>
+        <div class="title-buttons">
+          <button id="btn-start-game" class="jn-btn primary large">踏入小院</button>
+          <button id="btn-continue-game" class="jn-btn accent large hidden">续写田园</button>
+        </div>
+        <div class="title-tips">
+          <span>电脑：WASD移动 · 左键耕种 · 右键采摘</span>
+          <span>·</span>
+          <span>手机：左下摇杆漫步 · 点菜地或右下按钮劳作</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Top-Left HUD: Solar Term, Time, Weather, Copper Coins, Energy, Water -->
+    <div id="hud-top-left" class="hud-box scroll-panel hidden">
+      <div class="hud-row hud-date-row">
+        <canvas id="hud-weather-icon" width="16" height="16" class="pixel-icon"></canvas>
+        <span id="hud-date-text">清明春 · 第1日</span>
+        <span id="hud-time-text" class="time-pill">06:00</span>
+      </div>
+      <div class="hud-row hud-stats-row">
+        <div class="stat-chip gold" title="铜钱">
+          <canvas id="hud-coin-icon" width="16" height="16" class="pixel-icon"></canvas>
+          <span id="hud-gold-text">220</span>
+          <span class="unit">文</span>
+        </div>
+        <div class="stat-chip level" title="农艺等级">
+          <span class="lv-tag">农艺 Lv.<b id="hud-lv-text">1</b></span>
+          <div class="mini-bar"><div id="hud-exp-bar" class="mini-bar-fill exp"></div></div>
+        </div>
+      </div>
+      <div class="hud-row hud-bars-row">
+        <div class="bar-group" title="体力：吃蔬果、品尝农家菜或回屋歇息可恢复">
+          <span class="bar-label">体力</span>
+          <div class="pixel-bar"><div id="hud-energy-bar" class="pixel-bar-fill energy"></div></div>
+          <span id="hud-energy-num" class="bar-num">100/100</span>
+        </div>
+        <div class="bar-group" title="水壶水量：去古井或荷塘边点击打水">
+          <span class="bar-label">水量</span>
+          <div class="pixel-bar"><div id="hud-water-bar" class="pixel-bar-fill water"></div></div>
+          <span id="hud-water-num" class="bar-num">24/24</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Top-Center Zone Arrival Banner -->
+    <div id="zone-banner" class="zone-banner hidden">
+      <div class="zone-seal">境</div>
+      <div>
+        <div id="zone-name" class="zone-name">桃源小院</div>
+        <div id="zone-sub" class="zone-sub">白墙黛瓦 · 农家烟火</div>
+      </div>
+    </div>
+
+    <!-- Top-Right Action Buttons -->
+    <div id="hud-top-right" class="hud-actions hidden">
+      <button id="btn-shop" class="jn-btn icon-btn" title="林婆茶市杂货铺 (B)">
+        <canvas data-icon="shop_icon" width="16" height="16" class="pixel-icon"></canvas>
+        <span>茶市</span>
+      </button>
+      <button id="btn-cook" class="jn-btn icon-btn" title="农家灶台烹饪 (K)">
+        <canvas data-icon="cook_icon" width="16" height="16" class="pixel-icon"></canvas>
+        <span>灶台</span>
+      </button>
+      <button id="btn-orders" class="jn-btn icon-btn" title="村口布告栏委托 (Q)">
+        <canvas data-icon="mail_icon" width="16" height="16" class="pixel-icon"></canvas>
+        <span>布告</span>
+        <span id="orders-badge" class="notif-dot hidden">!</span>
+      </button>
+      <button id="btn-almanac" class="jn-btn icon-btn" title="江南风物志 (C)">
+        <canvas data-icon="book_icon" width="16" height="16" class="pixel-icon"></canvas>
+        <span>风物志</span>
+      </button>
+      <button id="btn-sleep-quick" class="jn-btn icon-btn" title="回屋歇息至明日清晨">
+        <canvas data-icon="moon_icon" width="16" height="16" class="pixel-icon"></canvas>
+        <span>歇息</span>
+      </button>
+      <button id="btn-minimap-toggle" class="jn-btn icon-btn compact mobile-only" title="展开/收起小地图">图</button>
+      <button id="btn-sound" class="jn-btn icon-btn compact" title="雅乐与音效开关 (M)">
+        <canvas data-icon="sound_on" width="16" height="16" class="pixel-icon" id="sound-icon-canvas"></canvas>
+      </button>
+      <button id="btn-help" class="jn-btn icon-btn compact" title="田园手册 (H)">?</button>
+    </div>
+
+    <!-- Smart Tile / Crop Hover Inspector -->
+    <div id="tile-inspector" class="scroll-panel hidden">
+      <div class="inspector-head">
+        <canvas id="inspector-icon" width="32" height="32" class="pixel-icon"></canvas>
+        <div>
+          <div id="inspector-title" class="inspector-title">小白菜</div>
+          <div id="inspector-sub" class="inspector-sub">生长期 · 需浇水</div>
+        </div>
+      </div>
+      <div id="inspector-progress-wrap" class="inspector-progress-wrap hidden">
+        <div class="pixel-bar"><div id="inspector-progress" class="pixel-bar-fill growth"></div></div>
+      </div>
+      <div id="inspector-hint" class="inspector-hint">左键浇水</div>
+    </div>
+
+    <!-- Bottom-Right Live Minimap -->
+    <div id="minimap-box" class="scroll-panel hidden" title="江南桃源全景图（点击可查看当前位置）">
+      <div class="minimap-head">
+        <span id="minimap-zone-label">桃源小院</span>
+        <span class="minimap-coords" id="minimap-coords">24,14</span>
+      </div>
+      <canvas id="minimap-canvas" width="150" height="110"></canvas>
+    </div>
+
+    <!-- Fishing Mini-game Overlay -->
+    <div id="fishing-overlay" class="fishing-box scroll-panel hidden">
+      <div class="fishing-title">荷塘垂钓 · 鱼咬钩时按 <b>空格 / 左键</b> 提竿！</div>
+      <div class="fishing-track">
+        <div id="fishing-target" class="fishing-target"></div>
+        <div id="fishing-cursor" class="fishing-cursor"></div>
+      </div>
+      <div id="fishing-status" class="fishing-status">浮漂微动，屏息凝神……</div>
+    </div>
+
+    <!-- Context Prompt Pill -->
+    <div id="context-pill" class="context-pill hidden">左键 / 空格 交互</div>
+
+    <!-- Toast Notifications -->
+    <div id="toast-container"></div>
+
+    <!-- Bottom Hotbar -->
+    <div id="hotbar-wrap" class="hidden">
+      <div id="hotbar-selected-label" class="hotbar-label">铁锄头 — 左键在沃土翻垦菜畦</div>
+      <div id="hotbar" class="scroll-panel"></div>
+    </div>
+
+    <!-- Mobile Ergonomic Touch Controls (Virtual Joystick + Smart Action Buttons) -->
+    <div id="mobile-controls" class="hidden" aria-label="手机触控操作区">
+      <div id="joy-zone" class="joy-zone">
+        <div id="joy-base" class="joy-base">
+          <div id="joy-knob" class="joy-knob"></div>
+        </div>
+      </div>
+      <div class="mobile-actions">
+        <button id="btn-act-secondary" class="touch-btn secondary" type="button">
+          <span class="touch-btn-label" id="btn-act-sec-label">采摘</span>
+        </button>
+        <button id="btn-act-primary" class="touch-btn primary" type="button">
+          <span class="touch-btn-label" id="btn-act-pri-label">劳作</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Modal Backdrop -->
+    <div id="modal-backdrop" class="modal-backdrop hidden"></div>
+
+    <!-- Shop Modal -->
+    <div id="modal-shop" class="modal scroll-panel hidden">
+      <div class="modal-header">
+        <div class="modal-title-wrap">
+          <canvas data-icon="shop_icon" width="16" height="16" class="pixel-icon"></canvas>
+          <h2>村口茶市 · 林婆杂货铺</h2>
+        </div>
+        <div class="modal-gold">钱袋：<b id="shop-gold">220</b> 文</div>
+        <button class="jn-btn close-btn" data-close-modal>×</button>
+      </div>
+      <div class="modal-tabs">
+        <button class="jn-btn tab-btn active" data-shop-tab="seeds">当季菜籽</button>
+        <button class="jn-btn tab-btn" data-shop-tab="supplies">农资与造景</button>
+        <button class="jn-btn tab-btn" data-shop-tab="upgrades">小院营建</button>
+        <button class="jn-btn tab-btn" data-shop-tab="sell">快捷售卖</button>
+      </div>
+      <div id="shop-body" class="modal-body grid-list"></div>
+    </div>
+
+    <!-- Hearth Kitchen Modal -->
+    <div id="modal-cook" class="modal scroll-panel hidden">
+      <div class="modal-header">
+        <div class="modal-title-wrap">
+          <canvas data-icon="cook_icon" width="16" height="16" class="pixel-icon"></canvas>
+          <h2>农家柴火灶 · 江南私房菜</h2>
+        </div>
+        <button class="jn-btn close-btn" data-close-modal>×</button>
+      </div>
+      <div class="modal-subtitle">用小院新鲜蔬果、春笋、土鸡蛋与荷塘鲜鱼烹饪佳肴，既可高价出售，也能大补体力！</div>
+      <div id="cook-body" class="modal-body grid-list"></div>
+    </div>
+
+    <!-- Noticeboard Orders Modal -->
+    <div id="modal-orders" class="modal scroll-panel hidden">
+      <div class="modal-header">
+        <div class="modal-title-wrap">
+          <canvas data-icon="mail_icon" width="16" height="16" class="pixel-icon"></canvas>
+          <h2>村口布告栏 · 邻里采买委托</h2>
+        </div>
+        <button class="jn-btn close-btn" data-close-modal>×</button>
+      </div>
+      <div class="modal-subtitle" id="weather-forecast-line">明日天色预告：晴暖</div>
+      <div id="orders-body" class="modal-body stack-list"></div>
+    </div>
+
+    <!-- Almanac Modal -->
+    <div id="modal-almanac" class="modal scroll-panel hidden">
+      <div class="modal-header">
+        <div class="modal-title-wrap">
+          <canvas data-icon="book_icon" width="16" height="16" class="pixel-icon"></canvas>
+          <h2>江南桃源风物志</h2>
+        </div>
+        <button class="jn-btn close-btn" data-close-modal>×</button>
+      </div>
+      <div id="almanac-summary" class="modal-subtitle">已收录 0 / 10 种风物作物</div>
+      <div id="almanac-body" class="modal-body grid-list"></div>
+    </div>
+
+    <!-- Daily Sleep Summary Modal -->
+    <div id="modal-summary" class="modal scroll-panel hidden">
+      <div class="modal-header">
+        <div class="modal-title-wrap">
+          <canvas data-icon="moon_icon" width="16" height="16" class="pixel-icon"></canvas>
+          <h2 id="summary-title">第 1 日 · 暮色账簿</h2>
+        </div>
+      </div>
+      <div id="summary-body" class="modal-body summary-body"></div>
+      <div class="modal-footer">
+        <button id="btn-next-day" class="jn-btn primary large">迎来晨露微光</button>
+      </div>
+    </div>
+
+    <!-- Help / Controls Modal -->
+    <div id="modal-help" class="modal scroll-panel hidden">
+      <div class="modal-header">
+        <div class="modal-title-wrap">
+          <h2>桃源农作手记</h2>
+        </div>
+        <button class="jn-btn close-btn" data-close-modal>×</button>
+      </div>
+      <div class="modal-body help-body">
+        <div class="help-section">
+          <h3>漫步与操作</h3>
+          <ul>
+            <li><b>WASD / 方向键</b>：自由探索五大区域（桃源小院、沃土菜园、翠竹桃林、十里荷塘、村口茶市）</li>
+            <li><b>鼠标左键 / 空格</b>：使用工具（翻地、浇水、播种、施肥、垂钓、摆放篱笆灯笼水车）或与建筑交互</li>
+            <li><b>鼠标右键 / E 键</b>：一键采摘成熟蔬果、拾取春笋莲蓬鸡蛋、抚摸橘猫与土鸡、食用背包美食回体力</li>
+            <li><b>数字键 1–9 / 滚轮</b>：快速切换下方工具与菜籽栏</li>
+            <li><b>快捷键</b>：<code>B</code> 茶市 · <code>K</code> 灶台烹饪 · <code>Q</code> 布告委托 · <code>C</code> 风物志 · <code>M</code> 古筝雅乐开关</li>
+          </ul>
+        </div>
+        <div class="help-section">
+          <h3>江南田园细节</h3>
+          <ul>
+            <li><b>大片沃土任君开垦</b>：菜园自带示范菜畦，周围广袤草地均可挥锄开荒，还能买<b>翠竹篱笆</b>、<b>青石灯笼</b>、<b>竹筒水车</b>装扮家园！</li>
+            <li><b>荷塘垂钓与山野采风</b>：带好<b>竹钓竿</b>去南边十里荷塘栈道或岸边垂钓鲫鱼、锦鲤；去西边翠竹桃林每天可拾取<b>鲜春笋</b>与<b>鲜莲蓬</b>！</li>
+            <li><b>农家柴火灶</b>：回家点击小院大门或在右上角打开<b>灶台</b>，将自种菜蔬、鲜笋、土鸡蛋、河鱼炖成名菜，身价翻倍！</li>
+            <li><b>江南烟雨与昼夜光影</b>：细雨天自动浇透全部农田；入夜后屋檐红灯笼、青石灯笼与流萤点亮小院。</li>
+          </ul>
+        </div>
+        <div class="help-actions">
+          <button id="btn-reset-save" class="jn-btn danger">重置存档</button>
+          <button class="jn-btn primary" data-close-modal>合上手记</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/game.js"></script>
+</body>
+</html>
