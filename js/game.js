@@ -73,6 +73,8 @@ class JiangnanFarmGame {
       holdPrimary: false,
       holdCooldown: 0,
     };
+    // Tap-to-walk + auto-interact destination (super convenient on portrait phones!)
+    this.autoMove = null; // { x, y, tx, ty, timer }
 
     this.fishing = {
       active: false,
@@ -98,18 +100,46 @@ class JiangnanFarmGame {
     const h = window.innerHeight;
     const isPhone = w <= 900 || window.matchMedia('(pointer: coarse)').matches;
     document.body.classList.toggle('is-mobile', isPhone);
+    this.isPortraitMobile = isPhone && h > w;
 
     let scale = 2.0;
     if (w >= 1400) scale = 2.15;
-    else if (w <= 480) scale = 1.45;       // Portrait smartphone: generous cozy field of view!
+    else if (w <= 480) scale = 1.62;       // Portrait smartphone: lush, crisp, easy-to-tap tiles!
     else if (h <= 480) scale = 1.65;       // Landscape smartphone: crisp widescreen view!
     else if (w <= 900) scale = 1.75;       // Tablet / compact window
 
-    this.viewW = Math.max(240, Math.round(w / scale));
+    this.viewW = Math.max(220, Math.round(w / scale));
     this.viewH = Math.max(200, Math.round(h / scale));
     this.canvas.width = this.viewW;
     this.canvas.height = this.viewH;
     this.ctx.imageSmoothingEnabled = false;
+  }
+
+  haptic(pattern = 10) {
+    try {
+      if (navigator.vibrate) navigator.vibrate(pattern);
+    } catch (_) {}
+  }
+
+  warpToZone(zoneId) {
+    const spots = {
+      courtyard: { tx: 24.8, ty: 12.2, name: '桃源小院' },
+      farmland: { tx: 24.5, ty: 21.5, name: '沃土菜园' },
+      bamboo: { tx: 7.5, ty: 15.5, name: '翠竹桃林' },
+      lotus: { tx: 24.8, ty: 32.8, name: '十里荷塘栈道' },
+      market: { tx: 48.0, ty: 18.8, name: '村口茶市' },
+    };
+    const dst = spots[zoneId];
+    if (!dst) return;
+    if (this.fishing.active) this.cancelFishing();
+    this.autoMove = null;
+    this.player.x = dst.tx * TILE_SIZE;
+    this.player.y = dst.ty * TILE_SIZE;
+    this.player.dir = 'down';
+    this.haptic(12);
+    audio.sfxPlant();
+    spawnParticles(this.world, this.player.x, this.player.y - 8, '#ffd4de', 12, 'spark');
+    this.ui.toast(`已漫步至【${dst.name}】`, 'good');
   }
 
   makeInitialState() {
@@ -397,6 +427,7 @@ class JiangnanFarmGame {
       this.touch.joyId = null;
       this.touch.joyX = 0;
       this.touch.joyY = 0;
+      joyBase.classList.remove('active');
       joyKnob.style.transform = 'translate(0px, 0px)';
     };
 
@@ -405,8 +436,10 @@ class JiangnanFarmGame {
         e.preventDefault();
         audio.init();
         if (this.touch.joyId !== null) return;
+        this.autoMove = null;
         const t = e.changedTouches[0];
         this.touch.joyId = t.identifier;
+        joyBase.classList.add('active');
         updateJoyFromPoint(t.clientX, t.clientY);
       }, { passive: false });
 
@@ -501,7 +534,7 @@ class JiangnanFarmGame {
       });
     }
 
-    // 3. Direct Touch-to-Farm & Drag-to-Farm right on the Canvas!
+    // 3. Direct Touch-to-Farm, Tap-to-Walk & Drag-to-Farm right on the Canvas!
     this.canvas.addEventListener('touchstart', (e) => {
       if (!this.running || this.ui.activeModal) return;
       e.preventDefault();
@@ -517,7 +550,22 @@ class JiangnanFarmGame {
       this.mouse.inside = true;
       this.updateMouseWorld();
       this.mouse.lastActionTile = `${this.mouse.tx},${this.mouse.ty}`;
-      this.primaryActionAt(this.mouse.tx, this.mouse.ty, false);
+
+      // If tapped tile is far away (> 2.8 tiles), smoothly auto-walk over & auto-interact!
+      const distTiles = Math.hypot((this.mouse.tx + 0.5) - this.player.x / TILE_SIZE, (this.mouse.ty + 0.5) - this.player.y / TILE_SIZE);
+      if (distTiles > 2.8 && this.mouse.tx >= 1 && this.mouse.ty >= 1 && this.mouse.tx < MAP_COLS - 1 && this.mouse.ty < MAP_ROWS - 1) {
+        this.autoMove = {
+          x: (this.mouse.tx + 0.5) * TILE_SIZE,
+          y: (this.mouse.ty + 0.5) * TILE_SIZE,
+          tx: this.mouse.tx,
+          ty: this.mouse.ty,
+          timer: 4.5,
+        };
+        spawnParticles(this.world, this.autoMove.x, this.autoMove.y, '#ffe57f', 5, 'spark');
+      } else {
+        this.autoMove = null;
+        this.primaryActionAt(this.mouse.tx, this.mouse.ty, false);
+      }
     }, { passive: false });
 
     this.canvas.addEventListener('touchmove', (e) => {
@@ -887,6 +935,7 @@ class JiangnanFarmGame {
     if (tilled > 0) {
       this.state.energy = Math.max(0, this.state.energy - 2);
       this.shakeTime = 0.08;
+      this.haptic(10);
       audio.sfxHoe();
       this.ui.updateHUD();
       this.saveGame();
@@ -1039,6 +1088,7 @@ class JiangnanFarmGame {
     }
 
     audio.sfxHarvest(quality === 2);
+    this.haptic(quality === 2 ? [14, 24, 18] : 12);
     this.gainExp(crop.exp + quality * 6);
     this.checkMilestones();
     spawnParticles(this.world, (tx + 0.5) * TILE_SIZE, (ty + 0.5) * TILE_SIZE, quality === 2 ? '#ffe052' : '#96eb68', quality === 2 ? 16 : 10, 'spark');
@@ -1129,6 +1179,7 @@ class JiangnanFarmGame {
       this.fishing.waitTimer -= dt;
       if (this.fishing.waitTimer <= 0) {
         this.fishing.phase = 'bite';
+        this.haptic([24, 30, 24]);
         audio.sfxFishBite();
         spawnParticles(this.world, this.fishing.bobberX, this.fishing.bobberY, '#ffffff', 12, 'water');
         addWaterRipple(this.world, this.fishing.bobberX, this.fishing.bobberY, 16);
@@ -1406,6 +1457,26 @@ class JiangnanFarmGame {
       if (this.keys.has('a') || this.keys.has('arrowleft')) mx -= 1;
       if (this.keys.has('d') || this.keys.has('arrowright')) mx += 1;
 
+      // Cancel auto-walk if player uses joystick or keyboard
+      if (Math.abs(mx) > 0.05 || Math.abs(my) > 0.05) {
+        this.autoMove = null;
+      } else if (this.autoMove) {
+        this.autoMove.timer -= dt;
+        const adx = this.autoMove.x - this.player.x;
+        const ady = this.autoMove.y - this.player.y;
+        const adist = Math.hypot(adx, ady);
+        if (adist <= TILE_SIZE * 1.45 || this.autoMove.timer <= 0) {
+          const target = this.autoMove;
+          this.autoMove = null;
+          if (adist <= TILE_SIZE * 2.9) {
+            this.primaryActionAt(target.tx, target.ty, false);
+          }
+        } else {
+          mx = adx / adist;
+          my = ady / adist;
+        }
+      }
+
       if (Math.abs(mx) > 0.05 || Math.abs(my) > 0.05) {
         const len = Math.hypot(mx, my);
         if (len > 1) { mx /= len; my /= len; }
@@ -1413,11 +1484,22 @@ class JiangnanFarmGame {
         else this.player.dir = my > 0 ? 'down' : 'up';
 
         const speed = 108;
+        const prevX = this.player.x;
+        const prevY = this.player.y;
         const nx = this.player.x + mx * speed * dt;
         const ny = this.player.y + my * speed * dt;
 
         if (!this.collidesPlayer(nx, this.player.y)) this.player.x = nx;
         if (!this.collidesPlayer(this.player.x, ny)) this.player.y = ny;
+
+        // If auto-walking got blocked by a fence/tree, stop cleanly & try interacting if close
+        if (this.autoMove && Math.hypot(this.player.x - prevX, this.player.y - prevY) < 0.25) {
+          const target = this.autoMove;
+          this.autoMove = null;
+          if (Math.hypot(target.x - this.player.x, target.y - this.player.y) <= TILE_SIZE * 3.1) {
+            this.primaryActionAt(target.tx, target.ty, false);
+          }
+        }
 
         this.player.moving = true;
         this.player.walkPhase += dt * 9.8 * Math.max(0.5, Math.min(1, len));
@@ -1496,12 +1578,17 @@ class JiangnanFarmGame {
     const secLabel = (slot && (slot.kind === 'dish' || slot.kind === 'crop')) ? '品尝' : '采摘';
     this.ui.updateMobileActionLabels(priLabel, secLabel);
 
+    // Portrait phone optical framing: shift camera slightly downward so farmer sits cleanly above bottom thumb controls!
+    const portraitBiasY = this.isPortraitMobile ? 28 : 0;
     const targetCamX = Math.max(0, Math.min(MAP_COLS * TILE_SIZE - this.viewW, this.player.x - this.viewW / 2));
-    const targetCamY = Math.max(0, Math.min(MAP_ROWS * TILE_SIZE - this.viewH, this.player.y - this.viewH / 2));
+    const targetCamY = Math.max(0, Math.min(MAP_ROWS * TILE_SIZE - this.viewH, this.player.y - this.viewH / 2 + portraitBiasY));
     this.cam.x += (targetCamX - this.cam.x) * Math.min(1, dt * 8.5);
     this.cam.y += (targetCamY - this.cam.y) * Math.min(1, dt * 8.5);
 
-    if (this.mouse.inside) {
+    if (document.body.classList.contains('is-mobile')) {
+      // On mobile, automatically inspect the tile right in front of the farmer!
+      this.ui.updateInspector(fTile.tx, fTile.ty);
+    } else if (this.mouse.inside) {
       this.updateMouseWorld();
       this.ui.updateInspector(this.mouse.tx, this.mouse.ty);
     }
@@ -1718,24 +1805,63 @@ class JiangnanFarmGame {
       }
     }
 
-    // 4. Smart Reach-Aware Hover Tile Cursor!
-    if (this.running && !this.ui.activeModal && this.mouse.inside) {
-      const htx = this.mouse.tx, hty = this.mouse.ty;
-      if (htx >= 0 && hty >= 0 && htx < MAP_COLS && hty < MAP_ROWS) {
-        const dist = Math.hypot((htx + 0.5) - this.player.x / S, (hty + 0.5) - this.player.y / S);
-        const inReach = dist <= 3.2;
-        const plot = this.world.plots[`${htx},${hty}`];
-        const slot = this.getHotbarSlots()[this.selectedSlot];
-        const upgradedArea = slot && slot.kind === 'tool' && ((slot.id === 'hoe' && this.state.upgrades.copper_hoe) || (slot.id === 'can' && this.state.upgrades.copper_can));
-        const cells = this.getAreaTargets(htx, hty, upgradedArea);
+    // 4. Smart Reach-Aware Hover Cursor (Desktop) OR Facing-Tile Corner Reticle + Tap-to-Walk Marker (Mobile)!
+    if (this.running && !this.ui.activeModal) {
+      const isMobileMode = document.body.classList.contains('is-mobile');
+      const slot = this.getHotbarSlots()[this.selectedSlot];
+      const upgradedArea = slot && slot.kind === 'tool' && ((slot.id === 'hoe' && this.state.upgrades.copper_hoe) || (slot.id === 'can' && this.state.upgrades.copper_can));
 
-        ctx.strokeStyle = plot && plot.ready
-          ? 'rgba(138, 242, 104, 0.95)'
-          : (inReach ? 'rgba(255, 238, 138, 0.9)' : 'rgba(245, 135, 118, 0.55)');
-        ctx.lineWidth = 1.5;
-        for (const [cx, cy] of cells) {
-          ctx.strokeRect(cx * S - camX + 1.5, cy * S - camY + 1.5, S - 3, S - 3);
+      if (isMobileMode) {
+        const ft = this.getFacingTile();
+        if (ft.tx >= 0 && ft.ty >= 0 && ft.tx < MAP_COLS && ft.ty < MAP_ROWS) {
+          const cells = this.getAreaTargets(ft.tx, ft.ty, upgradedArea);
+          const fPlot = this.world.plots[`${ft.tx},${ft.ty}`];
+          const pulse = 0.65 + 0.35 * Math.sin(this.elapsed * 6);
+          ctx.strokeStyle = fPlot && fPlot.ready
+            ? `rgba(138, 245, 108, ${pulse})`
+            : `rgba(255, 240, 148, ${pulse * 0.85})`;
+          ctx.lineWidth = 1.5;
+          for (const [cx, cy] of cells) {
+            const rx = cx * S - camX + 2;
+            const ry = cy * S - camY + 2;
+            const sz = S - 4;
+            const b = 5;
+            // Crisp corner brackets (non-intrusive!)
+            ctx.beginPath();
+            ctx.moveTo(rx, ry + b); ctx.lineTo(rx, ry); ctx.lineTo(rx + b, ry);
+            ctx.moveTo(rx + sz - b, ry); ctx.lineTo(rx + sz, ry); ctx.lineTo(rx + sz, ry + b);
+            ctx.moveTo(rx, ry + sz - b); ctx.lineTo(rx, ry + sz); ctx.lineTo(rx + b, ry + sz);
+            ctx.moveTo(rx + sz - b, ry + sz); ctx.lineTo(rx + sz, ry + sz); ctx.lineTo(rx + sz, ry + sz - b);
+            ctx.stroke();
+          }
         }
+      } else if (this.mouse.inside) {
+        const htx = this.mouse.tx, hty = this.mouse.ty;
+        if (htx >= 0 && hty >= 0 && htx < MAP_COLS && hty < MAP_ROWS) {
+          const dist = Math.hypot((htx + 0.5) - this.player.x / S, (hty + 0.5) - this.player.y / S);
+          const inReach = dist <= 3.2;
+          const plot = this.world.plots[`${htx},${hty}`];
+          const cells = this.getAreaTargets(htx, hty, upgradedArea);
+          ctx.strokeStyle = plot && plot.ready
+            ? 'rgba(138, 242, 104, 0.95)'
+            : (inReach ? 'rgba(255, 238, 138, 0.9)' : 'rgba(245, 135, 118, 0.55)');
+          ctx.lineWidth = 1.5;
+          for (const [cx, cy] of cells) {
+            ctx.strokeRect(cx * S - camX + 1.5, cy * S - camY + 1.5, S - 3, S - 3);
+          }
+        }
+      }
+
+      // Tap-to-walk destination golden ripple ring!
+      if (this.autoMove) {
+        const ax = Math.round(this.autoMove.x - camX);
+        const ay = Math.round(this.autoMove.y - camY);
+        const r = 4 + ((this.elapsed * 16) % 7);
+        ctx.strokeStyle = 'rgba(255, 235, 120, 0.85)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.ellipse(ax, ay, r, r * 0.6, 0, 0, Math.PI * 2);
+        ctx.stroke();
       }
     }
 

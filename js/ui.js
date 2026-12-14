@@ -146,6 +146,14 @@ export class UIManager {
         this.el.minimapBox.classList.toggle('mobile-collapsed');
       });
     }
+    document.querySelectorAll('[data-warp]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        audio.sfxUI();
+        const zoneId = btn.getAttribute('data-warp');
+        this.game.warpToZone(zoneId);
+        if (window.innerWidth <= 900) this.el.minimapBox.classList.add('mobile-collapsed');
+      });
+    });
 
     document.getElementById('btn-sound').addEventListener('click', () => {
       audio.init();
@@ -317,7 +325,18 @@ export class UIManager {
     });
 
     const cur = slots[sel];
-    this.el.hotbarLabel.textContent = cur ? `${cur.label} — ${cur.hint}` : '空栏位 — 可在茶市购买菜籽或农具';
+    if (cur) {
+      const mobile = document.body.classList.contains('is-mobile');
+      const hint = mobile
+        ? cur.hint
+            .replace(/按住左键/g, '点菜地或按住右下角')
+            .replace(/左键/g, '点击')
+            .replace(/右键/g, '点【品尝/采摘】')
+        : cur.hint;
+      this.el.hotbarLabel.textContent = `${cur.label} — ${hint}`;
+    } else {
+      this.el.hotbarLabel.textContent = '空栏位 — 可在茶市购买菜籽或农具';
+    }
   }
 
   resolveSlotIcon(slot) {
