@@ -93,17 +93,24 @@
       </button>
       <button id="btn-almanac" class="jn-btn icon-btn" title="江南风物志 (C)">
         <canvas data-icon="book_icon" width="16" height="16" class="pixel-icon"></canvas>
-        <span>风物志</span>
+        <span>风物</span>
       </button>
       <button id="btn-sleep-quick" class="jn-btn icon-btn" title="回屋歇息至明日清晨">
         <canvas data-icon="moon_icon" width="16" height="16" class="pixel-icon"></canvas>
         <span>歇息</span>
       </button>
-      <button id="btn-minimap-toggle" class="jn-btn icon-btn compact mobile-only" title="展开/收起小地图">图</button>
+      <button id="btn-minimap-toggle" class="jn-btn icon-btn compact mobile-only" title="展开/收起小地图与快捷驿站">
+        <span class="mini-glyph">🗺</span>
+        <span>地图</span>
+      </button>
       <button id="btn-sound" class="jn-btn icon-btn compact" title="雅乐与音效开关 (M)">
         <canvas data-icon="sound_on" width="16" height="16" class="pixel-icon" id="sound-icon-canvas"></canvas>
+        <span class="mobile-micro">雅乐</span>
       </button>
-      <button id="btn-help" class="jn-btn icon-btn compact" title="田园手册 (H)">?</button>
+      <button id="btn-help" class="jn-btn icon-btn compact" title="田园手册 (H)">
+        <span class="mini-glyph">?</span>
+        <span class="mobile-micro">手册</span>
+      </button>
     </div>
 
     <!-- Smart Tile / Crop Hover Inspector -->
@@ -121,18 +128,25 @@
       <div id="inspector-hint" class="inspector-hint">左键浇水</div>
     </div>
 
-    <!-- Bottom-Right Live Minimap -->
-    <div id="minimap-box" class="scroll-panel hidden" title="江南桃源全景图（点击可查看当前位置）">
+    <!-- Bottom-Right Live Minimap + Mobile Fast-Travel Pills -->
+    <div id="minimap-box" class="scroll-panel hidden" title="江南桃源全景图">
       <div class="minimap-head">
         <span id="minimap-zone-label">桃源小院</span>
         <span class="minimap-coords" id="minimap-coords">24,14</span>
       </div>
       <canvas id="minimap-canvas" width="150" height="110"></canvas>
+      <div class="minimap-warp-row" id="minimap-warp-row">
+        <button class="warp-btn" data-warp="courtyard" type="button">小院</button>
+        <button class="warp-btn" data-warp="farmland" type="button">菜园</button>
+        <button class="warp-btn" data-warp="bamboo" type="button">竹林</button>
+        <button class="warp-btn" data-warp="lotus" type="button">荷塘</button>
+        <button class="warp-btn" data-warp="market" type="button">茶市</button>
+      </div>
     </div>
 
     <!-- Fishing Mini-game Overlay -->
     <div id="fishing-overlay" class="fishing-box scroll-panel hidden">
-      <div class="fishing-title">荷塘垂钓 · 鱼咬钩时按 <b>空格 / 左键</b> 提竿！</div>
+      <div class="fishing-title">荷塘垂钓 · 鱼咬钩时<b>点击此处 / 提竿</b>收杆！</div>
       <div class="fishing-track">
         <div id="fishing-target" class="fishing-target"></div>
         <div id="fishing-cursor" class="fishing-cursor"></div>
